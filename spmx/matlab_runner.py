@@ -136,7 +136,6 @@ def run_matlab_script(script_content, matlab_path="matlab", work_dir=None,
         tmp.write(script_content)
         tmp_path = Path(tmp.name)
 
-    script_name = tmp_path.stem
     run_dir = str(tmp_path.parent)
 
     cmd = [
@@ -152,13 +151,25 @@ def run_matlab_script(script_content, matlab_path="matlab", work_dir=None,
     if logger:
         logger.info("Running MATLAB: %s", " ".join(cmd))
 
-    result = subprocess.run(
-        cmd,
-        capture_output=True,
-        text=True,
-        cwd=run_dir,
-        env=env,
-    )
+    # MATLAB can start detached MathWorks services that inherit its stdout and
+    # stderr handles. Capturing those streams with PIPE can leave
+    # subprocess.run() waiting for EOF after MATLAB itself has exited. Use
+    # temporary files instead so we wait only for the MATLAB process.
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as stdout_file, \
+            tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as stderr_file:
+        result = subprocess.run(
+            cmd,
+            stdout=stdout_file,
+            stderr=stderr_file,
+            cwd=run_dir,
+            env=env,
+        )
+        stdout_file.flush()
+        stderr_file.flush()
+        stdout_file.seek(0)
+        stderr_file.seek(0)
+        stdout = stdout_file.read()
+        stderr = stderr_file.read()
 
     # Clean up temp file
     try:
@@ -167,10 +178,10 @@ def run_matlab_script(script_content, matlab_path="matlab", work_dir=None,
         pass
 
     if logger:
-        if result.stdout:
-            logger.debug("MATLAB stdout:\n%s", result.stdout)
-        if result.stderr:
-            logger.debug("MATLAB stderr:\n%s", result.stderr)
+        if stdout:
+            logger.debug("MATLAB stdout:\n%s", stdout)
+        if stderr:
+            logger.debug("MATLAB stderr:\n%s", stderr)
 
     if result.returncode != 0:
         extra = ""
@@ -190,7 +201,7 @@ def run_matlab_script(script_content, matlab_path="matlab", work_dir=None,
             )
         raise RuntimeError(
             f"MATLAB exited with code {result.returncode}.\n"
-            f"stderr: {result.stderr}\nstdout: {result.stdout}{extra}"
+            f"stderr: {stderr}\nstdout: {stdout}{extra}"
         )
 
     return result
