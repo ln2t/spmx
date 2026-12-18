@@ -49,10 +49,10 @@ def setup_logging(debug: bool = False) -> logging.Logger:
     logging.Logger
     """
     level = logging.DEBUG if debug else logging.INFO
-    fmt = '[%(levelname)-7s] %(name)s | %(message)s'
+    fmt = '%(asctime)s [%(levelname)-7s] %(name)s | %(message)s'
 
     handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(ColoredFormatter(fmt))
+    handler.setFormatter(ColoredFormatter(fmt, datefmt='%Y-%m-%d %H:%M:%S'))
 
     logger = logging.getLogger('spmx')
     logger.setLevel(level)
@@ -74,6 +74,9 @@ def get_file_handler(log_path):
     fh = logging.FileHandler(log_path, mode='w')
     fh.setLevel(logging.DEBUG)
     fh.setFormatter(
-        logging.Formatter('%(asctime)s [%(levelname)-7s] %(name)s | %(message)s')
+        logging.Formatter(
+            '%(asctime)s [%(levelname)-7s] %(name)s | %(message)s',
+            datefmt='%Y-%m-%d %H:%M:%S',
+        )
     )
     return fh
